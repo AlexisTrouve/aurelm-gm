@@ -175,7 +175,7 @@ a real Discord server, and every combination of service and model. The tests in
 - A model makes mistakes: it misses entities, invents some and merges some wrongly. The app has
   screens to correct them, and corrections are kept.
 - Only French turns are supported by the prompts.
-- The app is built and used on Windows only. The Python parts and the MCP server also run on
+- The app is built for Windows only. The Python parts and the MCP server also run on
   Linux.
 - One GM, one computer: there are no accounts, and players have no access of their own.
 - The map generator that produces importable worlds is not part of this repository. The file format
