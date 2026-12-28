@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "name": "Aurelm — peint",
+  "version": "1.0.0",
+  "sheets": [
+    {"file": "sols.jpg", "kind": "grounds", "columns": 3, "rows": 2,
+     "roles": ["grass", "dry", "scrub", "sea", "lava", "rock"]},
+    {"file": "sols_froids.jpg", "kind": "grounds", "columns": 3, "rows": 2,
+     "roles": ["snow", "ice", "tundra", "sand", "marsh", "pack_ice"]},
+    {"file": "arbres.webp", "kind": "sprites", "columns": 4, "rows": 3,
+     "roles": ["temperate", "temperate", "temperate", "temperate",
+               "tropical", "tropical", "tropical", "tropical",
+               "mangrove", "mangrove", "bush", "bush"]},
+    {"file": "montagnes.webp", "kind": "sprites", "columns": 4, "rows": 3,
+     "roles": ["snow", "snow", "snow", "snow", "peak", "peak", "peak", "peak",
+               "low", "low", "hill", "hill"]},
+    {"file": "chaines.webp", "kind": "sprites", "columns": 2, "rows": 3,
+     "roles": ["snow_range", "snow_range", "peak_range", "peak_range", "low_range", "low_range"]},
+    {"file": "froid.webp", "kind": "sprites", "columns": 4, "rows": 3,
+     "roles": ["conifer", "conifer", "conifer", "conifer",
+               "conifer_snow", "conifer_snow", "conifer_snow", "conifer_snow",
+               "tundra_bush", "tundra_bush", "ice_block", "ice_block"]}
+  ],
+  "grounds": {
+    "grass": {"span": 7.4}, "dry": {"span": 7.4}, "scrub": {"span": 7.4},
+    "lava": {"span": 7.4}, "rock": {"span": 7.4}, "snow": {"span": 7.4},
+    "ice": {"span": 7.4}, "sand": {"span": 7.4}, "marsh": {"span": 7.4},
+    "tundra": {"span": 7.4, "tint": [1.12, 1.30, 1.20]},
+    "sea": {"span": 9.8}, "pack_ice": {"span": 6.0}
+  },
+  "sprites": {
+    "temperate": {"width": 1.3, "tint": [0.70, 0.93, 0.80]},
+    "tropical": {"width": 1.3, "tint": [0.80, 0.95, 0.85]},
+    "mangrove": {"width": 0.98},
+    "bush": {"width": 0.75},
+    "conifer": {"width": 1.2},
+    "conifer_snow": {"width": 1.2},
+    "tundra_bush": {"width": 0.75},
+    "ice_block": {"width": 0.9},
+    "hill": {"width": 2.3},
+    "low": {"width": 3.0},
+    "peak": {"width": 3.0},
+    "snow": {"width": 3.0},
+    "low_range": {"width": 6.3},
+    "peak_range": {"width": 6.3},
+    "snow_range": {"width": 6.3}
+  }
+}

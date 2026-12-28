@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+*.so
+
+# Dart / Flutter
+gui/.dart_tool/
+gui/.packages
+gui/build/
+gui/.flutter-plugins
+gui/.flutter-plugins-dependencies
+gui/*.iml
+gui/.metadata
+gui/pubspec.lock
+
+# Node / TypeScript
+node_modules/
+mcp-server/dist/
+mcp-server/*.js
+mcp-server/*.d.ts
+mcp-server/*.js.map
+*.tsbuildinfo
+
+# SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# MkDocs — generated content, not tracked
+wiki/site/
+wiki/docs/civilizations/
+wiki/docs/global/
+wiki/docs/meta/
+wiki/docs/index.md
+docs/civilizations/
+docs/global/
+docs/meta/
+docs/index.md
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Config secrets (clés API, tokens Discord) — utiliser aurelm_config.example.json comme template
+aurelm_config.json
+pipeline_llm_config.json
+
+# OS
+desktop.ini
+ehthumbs.db
+
+# Ollama models (too large) — only root-level models/ dir
+/models/
+
+# Logs
+*.log
+logs/
+
+# SQLite WAL/SHM leftovers
+*.db-shm
+*.db-wal
+*.db.bak

@@ -1,0 +1,15 @@
+{
+  "bot_port": 8473,
+  "wiki_dir": "wiki",
+  "gm_authors": ["PseudoDiscordDuMJ"],
+  "llm_provider": "ollama",
+  "ollama_model": "qwen3:14b",
+  "llm_base_url": "",
+  "model": "",
+  "channels": {
+    "CHANNEL_ID_HERE": {
+      "civ_name": "Nom de la Civilisation",
+      "player": "PseudoJoueur"
+    }
+  }
+}

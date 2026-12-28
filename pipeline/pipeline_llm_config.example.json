@@ -1,0 +1,15 @@
+{
+  "_comment": "One model per pipeline stage. Copy to pipeline_llm_config.json and pass it with --llm-config. provider: ollama | openrouter | openai_compatible.",
+  "provider": "ollama",
+  "default_model": "qwen3:14b",
+  "stages": {
+    "extraction":    { "model": "qwen3:14b" },
+    "focus":         { "model": "qwen3:14b" },
+    "validation":    { "model": "llama3.1:8b" },
+    "summarization": { "model": "llama3.1:8b" },
+    "profiling":     { "model": "qwen3:14b" },
+    "aliases":       { "model": "qwen3:14b", "prompt_version": "v12-desc-first-tuned", "score_threshold": 0.7 },
+    "subjects":      { "model": "qwen3:14b" }
+  }
+}
+

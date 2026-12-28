@@ -1,0 +1,211 @@
+name: Build Windows distribution
+
+# Builds the self-contained bundle the GM installs: Flutter EXE + an embedded
+# CPython + bot/ + pipeline/. Triggers on the Python side too — the bundle ships
+# that code, so a bot change must rebuild and re-validate it, not just a GUI change.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'gui/**'
+      - 'bot/**'
+      - 'pipeline/**'
+      - 'scripts/build_distribution.ps1'
+      - 'requirements-dist.txt'
+      - '.github/workflows/build-gui-windows.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'gui/**'
+      - 'bot/**'
+      - 'pipeline/**'
+      - 'scripts/build_distribution.ps1'
+      - 'requirements-dist.txt'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: gui
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.44.7'
+        channel: 'stable'
+        cache: true
+
+    - name: Install build dependencies (CMake, Ninja)
+      run: |
+        choco install cmake ninja -y
+        cmake --version
+        ninja --version
+
+    - name: Create Windows Platform Files
+      run: |
+        Write-Host "Creating Windows platform files..."
+        flutter create --platforms=windows .
+        Write-Host "Windows platform files created"
+
+    - name: Enable Windows Desktop
+      run: flutter config --enable-windows-desktop
+
+    - name: Get Dependencies
+      run: flutter pub get
+
+    - name: Generate Code (Drift)
+      run: dart run build_runner build --delete-conflicting-outputs
+
+    - name: Check Flutter Doctor
+      run: flutter doctor -v
+
+    - name: Build Windows Release
+      run: |
+        Write-Host "=== Starting Windows build ==="
+        flutter build windows --release -v 2>&1 | Tee-Object -FilePath build_output.log
+        $exitCode = $LASTEXITCODE
+        Write-Host "Build exit code: $exitCode"
+        exit $exitCode
+
+    - name: List build output
+      if: always()
+      run: |
+        if (Test-Path "build\windows\x64\runner\Release\") {
+          Write-Host "Build successful! Files:"
+          Get-ChildItem "build\windows\x64\runner\Release\" -Recurse
+        } else {
+          Write-Host "Build directory not found. Checking build:"
+          Get-ChildItem "build\" -Recurse -Depth 2
+        }
+
+    # --- Distribution bundle ---------------------------------------------------
+    # Python here is the BUILD-side pip used to install runtime deps into the
+    # embedded interpreter; the shipped bundle does not depend on it existing.
+    - name: Setup Python (build-side pip)
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    # Inno Setup is preinstalled on the GitHub Windows images, but installing it
+    # here when absent keeps the workflow from breaking silently if that changes.
+    - name: Ensure Inno Setup
+      working-directory: .
+      run: |
+        if (Get-Command ISCC.exe -ErrorAction SilentlyContinue) {
+          Write-Host "ISCC already available"
+        } elseif (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
+          Write-Host "ISCC found in Program Files"
+        } else {
+          Write-Host "Installing Inno Setup via choco"
+          choco install innosetup --no-progress -y
+        }
+
+    - name: Assemble Windows distribution + installer
+      working-directory: .
+      run: ./scripts/build_distribution.ps1 -OutDir dist/aurelm-windows -SkipFlutterBuild -Installer
+
+    # The real validation: launch the bot from the BUNDLED interpreter on a clean
+    # runner and require it to serve. This is what catches a broken ._pth, a missing
+    # dependency, or app code that never made it into the bundle — none of which the
+    # Flutter build alone would notice. No API key: the HTTP server must come up
+    # regardless (the agent simply stays disabled without one).
+    - name: Validate the bundle actually runs
+      working-directory: .
+      run: |
+        $py = "dist/aurelm-windows/python/python.exe"
+        $db = Join-Path $env:RUNNER_TEMP "ci-validate.db"
+        $proc = Start-Process -FilePath $py `
+          -ArgumentList "-m","bot","--db",$db,"--port","8479" `
+          -PassThru -NoNewWindow -RedirectStandardOutput bot_ci.log -RedirectStandardError bot_ci_err.log
+        $healthy = $false
+        for ($i = 0; $i -lt 45; $i++) {
+          Start-Sleep -Seconds 1
+          try {
+            $r = Invoke-WebRequest -Uri "http://127.0.0.1:8479/health" -TimeoutSec 2 -UseBasicParsing
+            if ($r.StatusCode -eq 200) { $healthy = $true; break }
+          } catch { }
+        }
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        if (-not $healthy) {
+          Write-Host "--- bot stdout ---"; Get-Content bot_ci.log -ErrorAction SilentlyContinue
+          Write-Host "--- bot stderr ---"; Get-Content bot_ci_err.log -ErrorAction SilentlyContinue
+          throw "the bundled bot never served /health"
+        }
+        Write-Host "Bundle validated: the embedded interpreter served /health"
+
+    # Installing and running the INSTALLED app is a stronger claim than "the
+    # installer compiled": it catches a bad [Files] rule, a mangled ._pth, or an
+    # app/ tree that never made it into the setup — none of which compilation
+    # notices. Installs to a throwaway dir so nothing leaks between steps.
+    - name: Validate the installer end to end
+      working-directory: .
+      run: |
+        $setup = Get-ChildItem dist/Aurelm-Setup-*.exe | Select-Object -First 1
+        if (-not $setup) { throw "no installer produced" }
+        $target = Join-Path $env:RUNNER_TEMP "AurelmInstallTest"
+        $p = Start-Process -FilePath $setup.FullName `
+          -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$target" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+
+        foreach ($must in @("aurelm_gui.exe","python\python.exe","app\bot\__init__.py","python\python312._pth")) {
+          if (-not (Test-Path (Join-Path $target $must))) { throw "missing after install: $must" }
+        }
+
+        $db = Join-Path $env:RUNNER_TEMP "installer-validate.db"
+        $proc = Start-Process -FilePath (Join-Path $target "python\python.exe") `
+          -ArgumentList "-m","bot","--db",$db,"--port","8481" `
+          -PassThru -NoNewWindow -RedirectStandardOutput inst.log -RedirectStandardError inst_err.log
+        $healthy = $false
+        for ($i = 0; $i -lt 45; $i++) {
+          Start-Sleep -Seconds 1
+          try {
+            $r = Invoke-WebRequest -Uri "http://127.0.0.1:8481/health" -TimeoutSec 2 -UseBasicParsing
+            if ($r.StatusCode -eq 200) { $healthy = $true; break }
+          } catch { }
+        }
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        if (-not $healthy) {
+          Get-Content inst.log, inst_err.log -ErrorAction SilentlyContinue
+          throw "the INSTALLED bot never served /health"
+        }
+
+        $u = Start-Process -FilePath (Join-Path $target "unins000.exe") `
+          -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+        if ($u.ExitCode -ne 0) { throw "uninstaller exited $($u.ExitCode)" }
+        # Exit code 0 isn't proof of removal — assert the tree is actually gone, so a
+        # broken [UninstallDelete] (the post-install __pycache__ under app/ + python/)
+        # can't ship green.
+        Start-Sleep -Seconds 3
+        foreach ($leftover in @("app","python","aurelm_gui.exe")) {
+          if (Test-Path (Join-Path $target $leftover)) {
+            throw "uninstall left $leftover behind"
+          }
+        }
+        Write-Host "Installer validated: installed, served /health, uninstalled and removed its files"
+
+    - name: Upload installer
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: aurelm-installer
+        path: dist/Aurelm-Setup-*.exe
+
+    - name: Upload distribution
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: aurelm-windows-distribution
+        path: dist/aurelm-windows/
+
+    - name: Upload EXE only
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: aurelm-gui-windows
+        path: gui/build/windows/x64/runner/Release/

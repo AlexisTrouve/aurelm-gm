@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install dependencies
+      run: pip install -r bot/requirements.txt -r exporters/requirements.txt -r pipeline/requirements.txt
+    - name: Bot
+      run: python -m pytest bot/tests
+    - name: Exporters
+      run: python -m pytest exporters/tests
+    - name: Pipeline
+      working-directory: pipeline
+      run: python -m pytest tests
+    - name: Wiki generator
+      working-directory: wiki
+      run: python -m pytest tests
+
+  mcp-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - run: npm ci
+    - run: npm test
+    - run: npm run build
+
+  gui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+    - uses: actions/checkout@v4
+    - uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.44.7'
+        channel: 'stable'
+        cache: true
+    # The tests open real SQLite databases.
+    - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+    - run: flutter pub get
+    - name: Generate code (Drift)
+      run: dart run build_runner build --delete-conflicting-outputs
+    - run: flutter analyze --no-fatal-infos
+    - run: flutter test
